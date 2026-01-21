@@ -143,6 +143,11 @@ const App = {
             this.saveBag();
         });
 
+        // Image fetch button
+        document.getElementById('fetchImageBtn').addEventListener('click', () => {
+            this.fetchProductImage();
+        });
+
         // Bag search
         document.getElementById('bagSearch').addEventListener('input', (e) => {
             this.filterBags();
@@ -417,6 +422,42 @@ const App = {
         } catch (error) {
             console.error('Error saving bag:', error);
             UI.showToast('Error saving bag. Please try again.');
+        }
+    },
+
+    /**
+     * Fetch product image from URL
+     */
+    async fetchProductImage() {
+        const productUrl = document.getElementById('bagProductUrl').value;
+        const fetchBtn = document.getElementById('fetchImageBtn');
+        const fetchText = document.getElementById('fetchImageText');
+        const fetchLoader = document.getElementById('fetchImageLoader');
+
+        if (!productUrl || !productUrl.trim()) {
+            UI.showToast('Please enter a product URL first');
+            return;
+        }
+
+        try {
+            // Show loading state
+            fetchBtn.disabled = true;
+            fetchText.classList.add('hidden');
+            fetchLoader.classList.remove('hidden');
+
+            const imageUrl = await ImageFetcher.fetchImageFromUrl(productUrl);
+
+            // Set the image URL in the field
+            document.getElementById('bagImageUrl').value = imageUrl;
+            UI.showToast('Image found and added!');
+
+        } catch (error) {
+            UI.showToast('Could not fetch image: ' + error.message);
+        } finally {
+            // Reset button state
+            fetchBtn.disabled = false;
+            fetchText.classList.remove('hidden');
+            fetchLoader.classList.add('hidden');
         }
     },
 

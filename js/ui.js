@@ -508,3 +508,106 @@ const UI = {
 
 // Make UI available globally
 window.UI = UI;
+
+/**
+ * Image Fetcher - Auto-grab product images from URLs
+ * Uses CORS proxy and meta tag extraction
+ */
+const ImageFetcher = {
+    // CORS proxy (allorigins.win - free and reliable)
+    corsProxy: 'https://api.allorigins.win/raw?url=',
+
+    /**
+     * Fetch product image from URL
+     */
+    async fetchImageFromUrl(productUrl) {
+        try {
+            if (!productUrl || !productUrl.trim()) {
+                throw new Error('Please enter a product URL first');
+            }
+
+            // Encode the URL
+            const encodedUrl = encodeURIComponent(productUrl);
+            const proxyUrl = `${this.corsProxy}${encodedUrl}`;
+
+            // Fetch the page through proxy
+            const response = await fetch(proxyUrl);
+
+            if (!response.ok) {
+                throw new Error('Failed to fetch page');
+            }
+
+            const html = await response.text();
+
+            // Try to extract image from various meta tags
+            const imageUrl = this.extractImageFromHtml(html, productUrl);
+
+            if (!imageUrl) {
+                throw new Error('Could not find product image on page');
+            }
+
+            return imageUrl;
+
+        } catch (error) {
+            console.error('Image fetch error:', error);
+            throw error;
+        }
+    },
+
+    /**
+     * Extract image URL from HTML
+     */
+    extractImageFromHtml(html, baseUrl) {
+        // Create a temporary parser
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(html, 'text/html');
+
+        // Priority order for finding images:
+        // 1. Open Graph image (og:image)
+        let imageUrl = doc.querySelector('meta[property="og:image"]')?.content;
+
+        // 2. Twitter card image
+        if (!imageUrl) {
+            imageUrl = doc.querySelector('meta[name="twitter:image"]')?.content;
+        }
+
+        // 3. Product schema image
+        if (!imageUrl) {
+            const schemaScript = doc.querySelector('script[type="application/ld+json"]');
+            if (schemaScript) {
+                try {
+                    const schema = JSON.parse(schemaScript.textContent);
+                    if (Array.isArray(schema)) {
+                        const product = schema.find(s => s['@type'] === 'Product');
+                        imageUrl = product?.image || product?.image?.[0];
+                    } else {
+                        imageUrl = schema.image || schema.image?.[0];
+                    }
+                } catch (e) {
+                    // Ignore JSON parse errors
+                }
+            }
+        }
+
+        // 4. First product image in content
+        if (!imageUrl) {
+            const mainImage = doc.querySelector('img[src*="product"], img[class*="product"], main img, article img, .product img');
+            imageUrl = mainImage?.src;
+        }
+
+        // Make URL absolute if it's relative
+        if (imageUrl && !imageUrl.startsWith('http')) {
+            try {
+                const base = new URL(baseUrl);
+                imageUrl = new URL(imageUrl, base.origin).href;
+            } catch (e) {
+                // If URL construction fails, return as is
+            }
+        }
+
+        return imageUrl;
+    }
+};
+
+// Make ImageFetcher available globally
+window.ImageFetcher = ImageFetcher;
