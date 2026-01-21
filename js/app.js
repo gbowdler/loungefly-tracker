@@ -143,11 +143,6 @@ const App = {
             this.saveBag();
         });
 
-        // Image fetch button
-        document.getElementById('fetchImageBtn').addEventListener('click', () => {
-            this.fetchProductImage();
-        });
-
         // Bag search
         document.getElementById('bagSearch').addEventListener('input', (e) => {
             this.filterBags();
@@ -395,15 +390,44 @@ const App = {
      */
     async saveBag() {
         const bagId = document.getElementById('bagId').value;
-        const bagData = {
-            name: document.getElementById('bagName').value.trim(),
-            imageUrl: document.getElementById('bagImageUrl').value.trim(),
-            productUrl: document.getElementById('bagProductUrl').value.trim(),
-            retailer: document.getElementById('bagRetailer').value.trim(),
-            tags: document.getElementById('bagTags').value.trim()
-        };
+        const productUrl = document.getElementById('bagProductUrl').value.trim();
+        const saveBtn = document.getElementById('saveBagBtn');
+        const saveText = document.getElementById('saveBagText');
+        const saveLoader = document.getElementById('saveBagLoader');
+
+        // Show loading state
+        saveBtn.disabled = true;
+        saveText.classList.add('hidden');
+        saveLoader.classList.remove('hidden');
 
         try {
+            // Auto-fetch image if product URL provided and no image yet
+            let imageUrl = document.getElementById('bagImageUrl').value.trim();
+            if (productUrl && !imageUrl) {
+                try {
+                    imageUrl = await ImageFetcher.fetchImageFromUrl(productUrl);
+                } catch (e) {
+                    console.log('Could not auto-fetch image:', e.message);
+                }
+            }
+
+            // Auto-detect retailer if not provided
+            let retailer = document.getElementById('bagRetailer').value.trim();
+            if (!retailer && productUrl) {
+                retailer = this.extractRetailerFromUrl(productUrl);
+            }
+            if (!retailer) {
+                retailer = 'Unknown';
+            }
+
+            const bagData = {
+                name: document.getElementById('bagName').value.trim(),
+                imageUrl: imageUrl,
+                productUrl: productUrl,
+                retailer: retailer,
+                tags: document.getElementById('bagTags').value.trim()
+            };
+
             if (bagId) {
                 // Update existing bag
                 bagData.currentPrice = parseFloat(document.getElementById('bagPrice').value);
@@ -422,42 +446,56 @@ const App = {
         } catch (error) {
             console.error('Error saving bag:', error);
             UI.showToast('Error saving bag. Please try again.');
+        } finally {
+            // Reset button state
+            saveBtn.disabled = false;
+            saveText.classList.remove('hidden');
+            saveLoader.classList.add('hidden');
         }
     },
 
     /**
-     * Fetch product image from URL
+     * Extract retailer name from URL
      */
-    async fetchProductImage() {
-        const productUrl = document.getElementById('bagProductUrl').value;
-        const fetchBtn = document.getElementById('fetchImageBtn');
-        const fetchText = document.getElementById('fetchImageText');
-        const fetchLoader = document.getElementById('fetchImageLoader');
-
-        if (!productUrl || !productUrl.trim()) {
-            UI.showToast('Please enter a product URL first');
-            return;
-        }
-
+    extractRetailerFromUrl(url) {
         try {
-            // Show loading state
-            fetchBtn.disabled = true;
-            fetchText.classList.add('hidden');
-            fetchLoader.classList.remove('hidden');
+            const hostname = new URL(url).hostname.toLowerCase();
+            // Remove www. and common TLDs
+            let domain = hostname.replace(/^www\./, '').replace(/\.(com|co\.uk|net|org|shop)$/, '');
 
-            const imageUrl = await ImageFetcher.fetchImageFromUrl(productUrl);
+            // Map common domains to friendly names
+            const retailerMap = {
+                'loungefly': 'Loungefly',
+                'amazon': 'Amazon',
+                'amazon.co': 'Amazon',
+                'ebay': 'eBay',
+                'ebay.co': 'eBay',
+                'hottopic': 'Hot Topic',
+                'boxlunch': 'BoxLunch',
+                'shopdisney': 'Disney Store',
+                'disneystore': 'Disney Store',
+                'target': 'Target',
+                'walmart': 'Walmart',
+                'entertainmentearth': 'Entertainment Earth',
+                'funko': 'Funko',
+                'gamestop': 'GameStop',
+                'kohls': "Kohl's",
+                'macys': "Macy's",
+                'jcpenney': 'JCPenney',
+                'zulily': 'Zulily'
+            };
 
-            // Set the image URL in the field
-            document.getElementById('bagImageUrl').value = imageUrl;
-            UI.showToast('Image found and added!');
+            // Check for matches
+            for (const [key, name] of Object.entries(retailerMap)) {
+                if (domain.includes(key)) {
+                    return name;
+                }
+            }
 
-        } catch (error) {
-            UI.showToast('Could not fetch image: ' + error.message);
-        } finally {
-            // Reset button state
-            fetchBtn.disabled = false;
-            fetchText.classList.remove('hidden');
-            fetchLoader.classList.add('hidden');
+            // Capitalize first letter of domain as fallback
+            return domain.charAt(0).toUpperCase() + domain.slice(1);
+        } catch (e) {
+            return '';
         }
     },
 

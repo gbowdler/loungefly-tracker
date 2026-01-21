@@ -72,7 +72,7 @@ const UI = {
                 </div>
                 ${bag.tags ? `<p class="text-xs text-gray-400 mt-2 truncate">${this.escapeHtml(bag.tags)}</p>` : ''}
                 <div class="flex gap-2 mt-3">
-                    ${bag.productUrl ? `<a href="${this.escapeHtml(bag.productUrl)}" target="_blank" rel="noopener" class="flex-1 py-2 text-center bg-gray-100 hover:bg-gray-200 rounded-lg text-gray-600 text-sm font-medium transition-all">View</a>` : ''}
+                    ${bag.productUrl ? `<a href="${this.escapeHtml(bag.productUrl)}" target="_blank" rel="noopener" class="flex-1 py-2 text-center bg-gray-100 hover:bg-gray-200 rounded-lg text-gray-600 text-sm font-medium transition-all">🔗 Website</a>` : ''}
                     <button class="update-price-btn flex-1 py-2 bg-green-100 hover:bg-green-200 rounded-lg text-green-600 text-sm font-medium transition-all" data-bag-id="${bag.id}">
                         Update Price
                     </button>
